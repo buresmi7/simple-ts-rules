@@ -2,16 +2,17 @@
 import { lstatSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { parseTS } from './parser.mjs'
-import { explain } from './rules.mjs'
+import { explain, rules } from './rules.mjs'
+import { loadProject } from './project.mjs'
 import { audit } from './audit.mjs'
 import { compareBaseline, createBaseline } from './baseline.mjs'
 import { levelOf, levels, rating } from './levels.mjs'
-import { rules } from './rules.mjs'
 
 const help = `simple-ts-rules report [--json] <soubor nebo adresář> ...
 simple-ts-rules check [--level 1|2|3] [--baseline dluh.json] [--json] <cesty...>
 simple-ts-rules baseline dluh.json [--level 1|2|3] <cesty...>
-simple-ts-rules explain <RT103>`
+simple-ts-rules explain <RT103>
+U report, check a baseline lze přidat --project tsconfig.json a vynechat cesty.`
 
 const skipped = new Set(['node_modules','dist','build','coverage','.git','.next','.turbo'])
 const suitable = file=>/\.tsx?$/.test(file) && !/\.(d|generated)\.tsx?$/.test(file)
@@ -56,7 +57,7 @@ function run(cmd,...args) {
   if (!cmd || cmd==='--help') {console.log(help);return 0}
   if (cmd==='explain' && args.length===1) {console.log(explain(args[0].toUpperCase()));return 0}
   if (!['check','baseline','report'].includes(cmd)) throw Error(help)
-  let baseline, target, json=false
+  let baseline, config, target, json=false
   if (cmd==='baseline') baseline=args.shift()
   while (args[0]?.startsWith('-')) {
     const flag=args.shift()
@@ -68,19 +69,26 @@ function run(cmd,...args) {
     } else if (flag==='--baseline' && cmd==='check' && !baseline) {
       baseline=args.shift()
       if (!baseline || baseline.startsWith('-')) throw Error(help)
+    } else if (flag==='--project' && !config) {
+      config=args.shift()
+      if (!config || config.startsWith('-')) throw Error(help)
     } else throw Error(help)
   }
   target??=cmd==='report'?3:2
-  const paths=sources(args)
+  const project=config && loadProject(config,suitable,skipped)
+  const paths=project && !args.length ? project.files : sources(args)
+  const extra=[]
   const findings=[]
   const perFile=[]
   for (const file of paths) {
     const results=audit(load(file))
+    if (project) for (const issue of project.check(file)) extra.push({file,issue})
     perFile.push({file,...rating(results)})
     for (const issue of results) findings.push({file,issue})
   }
   const score=rating(findings.map(f=>f.issue))
-  const selected=findings.filter(f=>levelOf[f.issue.code]<=target)
+  const selected=findings.filter(f=>levelOf[f.issue.code]<=target).concat(extra)
+  const projectInfo=project && {total:extra.length,layers:project.counts}
   if (cmd==='baseline') {
     if (!baseline?.endsWith('.json') || baseline.startsWith('-')) throw Error(help)
     writeFileSync(baseline,JSON.stringify({...createBaseline(selected),target},null,2)+'\n',{flag:'wx'})
@@ -93,9 +101,14 @@ function run(cmd,...args) {
   const {fresh,known,unused}=baseline
     ? compareBaseline(selected,debt) : {fresh:selected,known:0,unused:0}
   const issues=fresh.map(diagnostic)
-  if (json) console.log(JSON.stringify({mode:cmd,files:paths.length,score,perFile,target,known,unused,issues},null,2))
+  if (json) console.log(JSON.stringify({mode:cmd,files:paths.length,score,perFile,project:projectInfo,target,known,unused,issues},null,2))
   else {
     console.log(`Dosažená úroveň ${score.achieved}/3 · soubory: ${paths.length} · nálezy před baseline: ${score.total}`)
+    if (project) {
+      console.log('Projekt · nálezy před baseline: '+extra.length+' · soubory podle vrstev: '+
+        Object.entries(project.counts).map(([name,n])=>name+' '+n).join(', '))
+      if (cmd==='report') for (const item of extra) console.log(line(diagnostic(item)))
+    }
     if (cmd==='report') {
       for (const level of levels) {
         console.log('\n'+level.number+' · '+level.name)
