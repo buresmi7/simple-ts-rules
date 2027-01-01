@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Praktický návod pro psaní čitelného TypeScriptu. Zkontroluj TS nebo TSX přímo v prohlížeči a zaveď pravidla postupně v CI.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Simple Rules for TypeScript · Průvodce čitelným TypeScriptem</title>
+<link rel="stylesheet" href="./style.css">
+<script defer src="./check.js"></script>
+</head>
+<body>
+<a class="skip" href="#validator">Přejít na validátor</a>
+<header><div class="wrap bar">
+<a class="brand" href="#uvod" aria-label="Simple Rules for TypeScript, úvod">
+<svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#354dd9"/><path d="m12 10-7 8 7 8m12-16 7 8-7 8" stroke="#fff" fill="none" stroke-width="2.4"/><path d="m12.5 18.5 4 4 7-10" fill="none" stroke="#c6ff7f" stroke-width="3"/></svg>
+Simple Rules <span>for TypeScript</span></a>
+<nav aria-label="Hlavní navigace"><a href="#validator">Validátor</a><a href="#pruvodce">Průvodce</a><a href="#pravidla">Pravidla</a><a href="#cli">CLI a CI</a></nav>
+<a class="repo" href="https://github.com/buresmi7/simple-ts-rules">GitHub <span aria-hidden="true">↗</span></a>
+</div></header>
+<main id="uvod" class="wrap">
+<section class="hero">
+<div><p class="eyebrow"><span class="dot"></span> Průvodce pro TypeScript a React</p>
+<h1>TypeScript, který se<br><em>snadno kontroluje.</em></h1>
+<p>Vyzkoušej pravidla na jedné funkci. Před sloučením změn si projdi <a class="inline" href="#review">pět otázek BASIC</a>.</p></div>
+<div class="steps" aria-label="Tři úrovně kontroly">
+<a href="#urovne"><b>01</b> Typy <span>Co může přijít na vstupu?</span></a>
+<a href="#urovne"><b>02</b> Čitelnost <span>Jak se rozhoduje?</span></a>
+<a href="#urovne"><b>03</b> Doména <span>Jak se předávají chyby?</span></a>
+</div>
+</section>
+<section id="validator" aria-labelledby="check-title">
+<div class="row lead"><h2 id="check-title">Vyzkoušej validátor</h2><span class="local"><svg width="15" height="15" viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="8" width="12" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 8V5a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>Kód zůstává v prohlížeči</span></div>
+<div class="workbench">
+<div class="toolbar">
+<div role="group" aria-label="Ukázky" class="samples">
+<button data-sample="before" aria-pressed="true">Před úpravou</button><button data-sample="after" aria-pressed="false">Po úpravě</button><button data-sample="branch" aria-pressed="false">Větvení</button><button data-sample="tsx" aria-pressed="false">React</button>
+</div>
+<div class="choices"><label for="format">Formát</label><select id="format"><option>TS</option><option>TSX</option></select>
+<label for="target">Cíl</label><select id="target"><option value="1">1 · Typy</option><option value="2">2 · Čitelnost</option><option value="3" selected>3 · Doména</option></select></div>
+</div>
+<div class="panes">
+<div class="editor">
+<div class="file"><label for="source" id="filename">find-account.ts</label><button id="reset">Obnovit ukázku</button></div>
+<div class="input"><pre id="lines" aria-hidden="true"></pre><textarea aria-label="Zdrojový kód" wrap="off" id="source" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea></div>
+<div class="editbar"><span id="size">Vlož vlastní kód</span><button id="run" class="primary">Zkontrolovat <span aria-hidden="true">↵</span></button></div>
+</div>
+<div class="analysis">
+<div class="rating"><div><div class="hint">Dosažená úroveň</div><div class="score" id="score">– / 3</div></div><div class="meter" aria-hidden="true"><i></i><i></i><i></i></div><div id="state" role="status" aria-live="polite">Načítám…</div></div>
+<div id="items"></div>
+<noscript>Pro spuštění kontroly povol JavaScript. Průvodce můžeš číst i bez něj.</noscript>
+</div>
+</div>
+</div>
+<p class="small">Uprav kód přímo v editoru. Kliknutím na nález vybereš příslušný výraz. Kontrola čte syntaxi, vložený kód nespouští ani neukládá. Pro ověření typů napříč soubory použij také <code>tsc --noEmit</code>.</p>
+</section>
+<div class="book" id="pruvodce">
+<aside><div class="toc"><p class="eyebrow">Průvodce</p>
+<a href="#urovne">Volba úrovně</a><a href="#migrace">Přepis první funkce</a>
+<a href="#vstupy">Vstupy a Zod</a><a href="#vysledky">Result a React</a>
+<a href="#vetveni">Větvení a souběh</a><a href="#logovani">Bezpečné logování</a>
+<a href="#pravidla">Katalog pravidel</a><a href="#cli">Zavedení do CI</a>
+<a href="#review">BASIC · Pět otázek</a></div></aside>
+<article>
+<section id="urovne"><div class="eyebrow">01 / Nastavení</div><h2>Začni tam, kde bude kontrola užitečná</h2>
+<p>Vyber jednu složku, jejíž změny často kontroluješ. Při prvním spuštění si jen přečti výpis. Teprve podle nálezů se rozhodni, co má blokovat další změny.</p>
+<div class="level" id="starter"><b>1</b><div><h3>Typy · Starter Rules</h3><p>Začni třemi pravidly. Nahraď výslovné <code>any</code> přesnějším typem, místo <code>account!.id</code> ošetři chybějící účet a oprav chyby skryté pomocí <code>@ts-ignore</code> nebo <code>@ts-nocheck</code>.</p>
+<a class="inline" href="#validator" id="apply-starter">Zkontrolovat kód v editoru na úrovni 1 ↑</a></div></div>
+<div class="level"><b>2</b><div><h3>Čitelnost</h3><p>Výchozí úroveň pro běžné TS a TSX. Přidává typová tvrzení, třetí úroveň vnořených podmínek a zanořené ternární výrazy.</p></div></div>
+<div class="level"><b>3</b><div><h3>Doména</h3><p>Pro moduly s obchodními pravidly. Navíc hlásí <code>throw</code>, <code>try</code> a přímá volání konzole. Adaptéry mohou legitimně zachytávat výjimky, proto u nich ponech úroveň 2.</p></div></div>
+<p class="note"><strong>Co znamená 2 ze 3?</strong> Kód prošel všemi pravidly prvních dvou úrovní. Ve třetí úrovni má alespoň jeden nález. Hodnocení se počítá před uplatněním výjimek. Kód s výsledkem 3/3 může stále obsahovat chybu v logice.</p>
+</section>
+<section id="migrace"><div class="eyebrow">02 / První změna</div><h2>Jak přepsat jednu funkci</h2>
+<p>Původní funkce dostane celý účet, vypíše ho do konzole a při chybějícím účtu vyhodí výjimku. Nejdřív si poznamenej, co očekává volající, a přidej test pro nalezený i chybějící účet.</p>
+<pre><code>export function findAccount(account: any) {
+  if (!account) throw new Error("Missing")
+  console.log(account)
+  return account.id
+}</code></pre>
+<ol><li><b>Zmenši vstup.</b> Funkce potřebuje jen identifikátor. Chybějící účet vyjádři typem <code>null</code>.</li>
+<li><b>Pojmenuj výsledek.</b> Chybějící účet je očekávaná situace. Volající se podle <code>ok</code> rozhodne, jak ji zobrazit.</li>
+<li><b>Omez výpis.</b> Účet do logu nepatří. Pokud potřebuješ metriku, zapiš na hranici aplikace jen název operace a výsledek.</li></ol>
+<pre><code>type Result&lt;T, E&gt; =
+  | { ok: true, value: T }
+  | { ok: false, error: E }
+
+type Account = { id: string }
+
+export function findAccount(
+  account: Account | null
+): Result&lt;string, "Missing"&gt; {
+  if (!account) return { ok: false, error: "Missing" }
+  return { ok: true, value: account.id }
+}</code></pre>
+<p>Podpis se změnil. Ve stejném commitu uprav všechny volající, kteří očekávali řetězec nebo zachytávali výjimku. Přidej test, že při chybě nikdo nepoužije neexistující ID.</p>
+<a class="inline" href="#validator" data-load="after">Ověřit upravenou funkci ↑</a>
+</section>
+<section id="vstupy"><div class="eyebrow">03 / Hranice aplikace</div><h2>Ověř data před vstupem do domény</h2>
+<p>JSON z API přijmi jako <code>unknown</code>. Schéma Zod 4 sdílej mezi validací a odvozením typu. V tomto příkladu odmítneš i neznámá pole. Zvaž, jestli je takto přísná smlouva pro dané API vhodná.</p>
+<pre><code>import { z } from "zod"
+
+const AccountSchema = z.strictObject({
+  id: z.string().min(1),
+  email: z.email()
+})
+
+type ValidAccount = z.output&lt;typeof AccountSchema&gt;
+
+function parseAccount(raw: unknown):
+  Result&lt;ValidAccount, "InvalidData"&gt; {
+  const data = AccountSchema.safeParse(raw)
+  if (!data.success) {
+    return { ok: false, error: "InvalidData" }
+  }
+  return { ok: true, value: data.data }
+}</code></pre>
+<p><strong>Rozliš tři situace.</strong> Chybějící účet znamená <code>Missing</code>, porušená data <code>InvalidData</code> a selhání služby <code>Unavailable</code>. Výjimku z klientské knihovny zachyť v adaptéru. Původní zprávu ani objekt validační chyby neposílej do uživatelského rozhraní.</p>
+<p>Kompletní příklad v adresáři <code>examples/app</code> přidává i maskování adresy. Ověření formátu e-mailu samo o sobě adresu neskrývá.</p>
+</section>
+<section id="vysledky"><div class="eyebrow">04 / Rozhraní</div><h2>Result v doméně, JSX v komponentě</h2>
+<p>Komponenta dostane hotový výsledek. Každý chybový kód má vlastní zprávu. Přidáš-li další případ do typu <code>Failure</code>, kontrola TypeScriptu tě upozorní na chybějící překlad.</p>
+<pre><code>type Failure = "Missing" | "InvalidData" | "Unavailable"
+
+const messages: Record&lt;Failure, string&gt; = {
+  Missing: "Účet jsme nenašli.",
+  InvalidData: "Údaje účtu nelze přečíst.",
+  Unavailable: "Služba je dočasně nedostupná."
+}
+
+function AccountView({ result }: {
+  result: Result&lt;string, Failure&gt;
+}) {
+  if (!result.ok) return &lt;p&gt;{messages[result.error]}&lt;/p&gt;
+  return &lt;p&gt;Účet {result.value}&lt;/p&gt;
+}</code></pre>
+<p>Volitelná pravidla ESLintu kontrolují strukturu <code>Result</code> u přímo exportovaných funkcí a přímo zahozená volání. Zaveď je cíleně v doméně. Komponenty a jejich obsluhy událostí mají jiné návratové typy.</p>
+</section>
+<section id="vetveni"><div class="eyebrow">05 / Tok programu</div><h2>Zkrať podmínky, pojmenuj rozhodnutí</h2>
+<p>U přístupu k dokumentu má zákaz přednost před rolí správce. Zapiš jej na první řádek a otestuj i zablokovaného vlastníka. Přidej ostatní případy jako tabulku vstupů a očekávaných výsledků.</p>
+<pre><code>function canRead(blocked: boolean, admin: boolean, owner: boolean) {
+  if (blocked) return false
+  return admin || owner
+}</code></pre>
+<p>Pokud <code>owner</code> zjišťuješ přes síť, nejprve ověř zákaz a roli. Při přepisu zachovej i to, kdy se služba volá. Samotná shoda návratových hodnot by zbytečné volání neodhalila.</p>
+<h3 id="soubeh">Kdy spouštět operace současně</h3>
+<p>Volání nezávislých zdrojů s výsledkem <code>Promise&lt;Result&gt;</code> můžeš spojit. Každý adaptér zpracuje vlastní selhání a volající určí, kterou chybu předá jako první.</p>
+<pre><code>const [account, rights] = await Promise.all([
+  loadAccount(id),
+  loadRights(id)
+])
+
+if (!account.ok) return account
+if (!rights.ok) return rights
+return decide(account.value, rights.value)</code></pre>
+<p>Ukázka předpokládá dvě nezávislé služby. Pokud oprávnění podmiňuje čtení účtu, ověř ho před tímto čtením. Pro větší dávky nastav limit souběhu. Validátor tyto závislosti neposuzuje.</p>
+</section>
+<section id="logovani"><div class="eyebrow">06 / Citlivá data</div><h2>Pro každý log vyber potřebná pole</h2>
+<p>Už při návrhu události vyber povolená pole. Například k počítání neúspěšných načtení stačí název a kód výsledku.</p>
+<pre><code>logger.info({
+  event: "account_lookup",
+  outcome: result.ok ? "ok" : result.error
+})</code></pre>
+<p>V ukázkové aplikaci vytvoří <code>z.email().transform(value =&gt; protect(value))</code> po úspěšné validaci obal. V JSONu a v textovém výpisu se ukáže <code>[REDACTED]</code>. Původní vstup zůstává čitelný. Při záměrném odhalení hodnoty musí aplikace ověřit příjemce a zaznamenat důvod.</p>
+<p>RT105 upozorní na přímé volání přes <code>console</code>. Nezná původ dat ani přejmenované loggery. Při review zkontroluj také výjimky, telemetrii a síťové požadavky.</p>
+</section>
+<section id="pravidla"><div class="eyebrow">07 / Reference</div><h2>Pravidla a jejich opravy</h2>
+<p>Stejná doporučení získáš z příkazové řádky pomocí <code>explain RT103</code>. Dvě volitelná typová pravidla ESLintu se do úrovní nezapočítávají.</p>
+<div id="catalog"></div></section>
+<section id="cli"><div class="eyebrow">08 / Zavedení do projektu</div><h2>Nejdřív přehled, potom kontrola v CI</h2>
+<p>Se samostatným souborem stačí Node.js 22.18+ nebo 24. Ulož ho jako <code>tools/simple-ts-rules.mjs</code> a spusť z kořene aplikace.</p>
+<a class="inline" href="https://github.com/buresmi7/simple-ts-rules/blob/master/standalone/simple-ts-rules.mjs">Otevřít samostatný validátor na GitHubu ↗</a>
+<pre><code>node tools/simple-ts-rules.mjs report src
+node tools/simple-ts-rules.mjs check --level 2 src
+node tools/simple-ts-rules.mjs explain RT103</code></pre>
+<h3>První zavedení ve starším projektu</h3>
+<p>Projdi nálezy a jednorázově ulož ty, které budeš řešit později. Soubor s výjimkami se nazývá baseline. Přidej ho do Gitu a každou další změnu nech zkontrolovat.</p>
+<pre><code>node tools/simple-ts-rules.mjs baseline debt.json --level 2 src</code></pre>
+<p>V CI spouštěj kontrolu se stejnou cestou a výjimkami. V novém doménovém modulu můžeš rovnou vyžadovat úroveň 3.</p>
+<pre><code>node tools/simple-ts-rules.mjs check --level 2 --baseline debt.json src
+node tools/simple-ts-rules.mjs check --level 3 src/domain</code></pre>
+<p><code>check</code> vrátí 0 při splnění cíle po odečtení výjimek, 1 při nových nálezech a 2 při chybě kontroly. <code>report</code> pouze měří a při platném vstupu vrací 0. Pro automatické zpracování přidej před cestu <code>--json</code>. Vedle validátoru ponech typovou kontrolu a testy.</p>
+</section>
+<section id="review"><div class="eyebrow">09 / BASIC</div><h2>Pět otázek pro každé code review</h2>
+<p>U změn od člověka i od AI projdi těchto pět otázek. Validátor posuzuje zápis kódu. Tady ověříš i jeho chování. Odpovědi se po obnovení stránky vymažou.</p>
+<fieldset><legend>Označ ověřené oblasti</legend>
+<div class="topic"><label><input type="checkbox"><span><strong lang="en"><b>B</b>ranching</strong> · Větvení<br>Je zřejmé, která podmínka má přednost, když platí dvě najednou?</span></label><a class="inline" href="#vetveni" aria-label="Příklad pro téma větvení">Příklad ↑</a></div>
+<div class="topic"><label><input type="checkbox"><span><strong lang="en"><b>A</b>sync</strong> · Souběh<br>Jsou souběžná volání nezávislá a je jasné, co se stane při selhání jednoho z nich?</span></label><a class="inline" href="#soubeh" aria-label="Příklad pro téma souběh">Příklad ↑</a></div>
+<div class="topic"><label><input type="checkbox"><span><strong lang="en"><b>S</b>ecrets</strong> · Citlivá data<br>Zůstanou citlivé údaje skryté i v chybových hláškách, logu a telemetrii?</span></label><a class="inline" href="#logovani" aria-label="Příklad pro téma citlivá data">Příklad ↑</a></div>
+<div class="topic"><label><input type="checkbox"><span><strong lang="en"><b>I</b>nputs</strong> · Vstupy<br>Ověřuje aplikace neznámá data před prvním použitím?</span></label><a class="inline" href="#vstupy" aria-label="Příklad pro téma vstupy">Příklad ↑</a></div>
+<div class="topic"><label><input type="checkbox"><span><strong lang="en"><b>C</b>ontracts</strong> · Návratové hodnoty<br>Pozná volající z typu výsledku všechny očekávané chyby a ošetří je?</span></label><a class="inline" href="#vysledky" aria-label="Příklad pro téma návratové hodnoty">Příklad ↑</a></div>
+</fieldset>
+<div class="row"><output id="progress">0 z 5 bodů</output><button id="clear">Vymazat zaškrtnutí</button></div>
+<p class="note">Před sloučením zkontroluj nové výjimky z pravidel a spusť testy, TypeScript i kontrolu zvolené úrovně.</p>
+</section>
+</article></div>
+</main>
+<footer><div class="wrap row"><span>Simple Rules for TypeScript · 0.2</span><a href="#uvod">Zpět nahoru ↑</a></div></footer>
+</body></html>

@@ -1,0 +1,30 @@
+{
+  "name": "simple-ts-rules",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "simple-ts-rules": "cli.mjs"
+  },
+  "exports": {
+    "./eslint": "./eslint.mjs",
+    "./audit": "./audit.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "demo": "node cli.mjs report examples/legacy && node cli.mjs check --level 3 examples/app/domain",
+    "test:eslint": "tsc -p test/tsconfig.json && node test/integration.mjs",
+    "build": "node scripts/build.mjs",
+    "check": "npm test && node cli.mjs check --level 3 examples/app/domain"
+  },
+  "dependencies": {
+    "@babel/parser": "7.29.15"
+  },
+  "description": "Praktický průvodce TypeScriptem, hodnocení kódu a lokální validátor pro .ts a .tsx.",
+  "devDependencies": {
+    "zod": "4.6.7"
+  }
+}
