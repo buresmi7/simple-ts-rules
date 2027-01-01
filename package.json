@@ -15,16 +15,17 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "demo": "node cli.mjs report examples/legacy && node cli.mjs check --level 3 examples/app/domain",
+    "demo": "node cli.mjs report examples/legacy && node cli.mjs check --level 3 examples/app/domain && node examples/directory/demo.ts",
     "test:eslint": "tsc -p test/tsconfig.json && node test/integration.mjs",
     "build": "node scripts/build.mjs",
-    "check": "npm test && node cli.mjs check --level 3 examples/app/domain"
+    "check": "npm test && node cli.mjs check --level 3 examples/app/domain && tsc -p examples/directory && node cli.mjs check --project examples/directory/tsconfig.json"
   },
   "dependencies": {
     "@babel/parser": "7.29.15"
   },
-  "description": "Praktický průvodce TypeScriptem, hodnocení kódu a lokální validátor pro .ts a .tsx.",
+  "description": "Praktický průvodce TypeScriptem, příklady a lokální CLI pro .ts a .tsx.",
   "devDependencies": {
+    "typescript": "5.9.3",
     "zod": "4.6.7"
   }
 }

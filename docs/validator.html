@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Kontrola TypeScriptu v CLI, pravidla podle levelů a příklady přepisu starší aplikace.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Simple Rules for TypeScript · Validátor</title>
+<link rel="stylesheet" href="./style.css">
+<script defer src="./check.js"></script>
+</head>
+<body>
+<a class="skip" href="#obsah">Přejít na obsah</a>
+<header><div class="wrap bar">
+<a class="brand" href="./index.html" aria-label="Simple Rules for TypeScript, úvod">
+<svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#354dd9"/><path d="m12 10-7 8 7 8m12-16 7 8-7 8" stroke="#fff" fill="none" stroke-width="2.4"/><path d="m12.5 18.5 4 4 7-10" fill="none" stroke="#c6ff7f" stroke-width="3"/></svg>
+Simple Rules <span>for TypeScript</span></a>
+<nav aria-label="Hlavní navigace"><a href="./index.html" lang="en">Best practices</a><a href="./validator.html" aria-current="page">Validátor</a></nav>
+<a class="repo" href="https://github.com/buresmi7/simple-ts-rules">GitHub <span aria-hidden="true">↗</span></a>
+</div></header>
+<main id="uvod" class="wrap">
+<section class="hero">
+<div>
+<p class="eyebrow">Validátor</p>
+<h1>Kontrola kódu<br><em>po levelech.</em></h1>
+<p>Začni jednou složkou. Porovnej kód před úpravou a po ní, změř současný stav a v CI zastav nové chyby.</p>
+<a class="primary" href="#cli">Zavést kontrolu <span aria-hidden="true">↓</span></a>
+</div>
+<div class="steps" id="pruvodce">
+<a href="#typy"><b>01</b> Typy <span>Co může přijít na vstupu?</span></a>
+<a href="#citelnost"><b>02</b> Čitelnost <span>Co má přednost?</span></a>
+<a href="#domena"><b>03</b> Doména <span>Jak předat chybu?</span></a>
+</div>
+</section>
+<div class="book">
+<aside><nav class="toc" aria-label="Obsah stránky">
+<a href="#typy">1 · Typy</a>
+<a href="#citelnost">2 · Čitelnost</a>
+<a href="#domena">3 · Doména</a>
+<a href="#projekt">Projekt</a>
+<a href="#cli">Migrace a CI</a>
+<a href="#pravidla">Pravidla</a>
+</nav></aside>
+<article id="obsah" tabindex="-1">
+<section id="typy"><div class="eyebrow">Level 1</div><h2>Typy</h2>
+<p>Každý level zahrnuje i ty předchozí. Začni tím, co funkce potřebuje, a ošetři hodnoty, které mohou chybět.</p>
+<div class="example" data-rule="RT103" id="vstupy">
+<h3>Vstupy <a class="tag" href="#RT103">RT103</a></h3>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>function readId(user: any) {
+  return user.id
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>function readId(user: { id: UserId }) {
+  return user.id
+}</code></pre></div>
+</div>
+<p>Funkce potřebuje jen ověřené <a class="inline" href="./index.html#vstupy">ID uživatele</a>. TypeScript teď při volání odhalí chybějící pole. Data z API nejdřív ověř za běhu.</p>
+</div>
+<div class="example" id="ukazka-RT104" data-rule="RT104">
+<h3>Chybějící jméno <a class="tag" href="#RT104">RT104</a></h3>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>function greet(name?: string) {
+  return name!.toUpperCase()
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>function greet(name?: string) {
+  if (name === undefined) return "Host"
+  return name.toUpperCase()
+}</code></pre></div>
+</div>
+<p>Když jméno chybí, zobrazí se „Host“. Samotné <code>!</code> by pádu při volání metody nezabránilo.</p>
+</div>
+<div class="example" id="ukazka-RT109" data-rule="RT109">
+<h3>Počet v textovém poli <a class="tag" href="#RT109">RT109</a></h3>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>// @ts-ignore
+const count: string = 42</code></pre></div>
+<div><strong>Lépe</strong><pre><code>const count: string = "42"</code></pre></div>
+</div>
+<p>Hodnota pole odpovídá deklarovanému typu. Další chyby na tomto řádku TypeScript opět ohlásí.</p>
+</div>
+</section>
+<section id="citelnost"><div class="eyebrow">Level 2</div><h2>Čitelnost</h2>
+<p>Druhý level přidává tři pravidla pro běžný TypeScript a TSX. Ukaž, co se stane v každé větvi.</p>
+<div class="example" id="ukazka-RT106" data-rule="RT106">
+<h3>Neznámý název <a class="tag" href="#RT106">RT106</a></h3>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>function title(raw: unknown) {
+  return (raw as string).trim()
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>function title(raw: unknown) {
+  if (typeof raw !== "string") return ""
+  return raw.trim()
+}</code></pre></div>
+</div>
+<p>Typové tvrzení hodnotu za běhu neověří. Po kontrole typu se <code>trim()</code> zavolá jen pro text.</p>
+</div>
+<div class="example" data-rule="RT107" id="vetveni">
+<h3>Větvení <a class="tag" href="#RT107">RT107</a></h3>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>function canEdit(user: User) {
+  if (user.active) {
+    if (user.paid) {
+      if (user.admin) return true
+    }
+  }
+  return false
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>function canEdit(user: User) {
+  if (!user.active) return false
+  return user.paid &amp;&amp; user.admin
+}</code></pre></div>
+</div>
+<p>Neaktivní uživatel má přístup zamítnutý hned. U ostatních musí platit obě zbývající podmínky. Všechna tři pole mají typ <code>boolean</code>.</p>
+</div>
+<div class="example" id="ukazka-RT108" data-rule="RT108">
+<h3>Stav objednávky <a class="tag" href="#RT108">RT108</a></h3>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>function orderStatus(order: Order) {
+  return order.sent ? "Odesláno"
+    : order.paid ? "Zaplaceno" : "Čeká"
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>function orderStatus(order: Order) {
+  if (order.sent) return "Odesláno"
+  if (order.paid) return "Zaplaceno"
+  return "Čeká"
+}</code></pre></div>
+</div>
+<p>Pořadí je vidět po řádcích. U zaplacené a odeslané objednávky má stále přednost odeslání.</p>
+</div>
+</section>
+<section id="domena"><div class="eyebrow">Level 3</div><h2>Doména</h2>
+<p>V doménových funkcích přidej poslední tři pravidla. Ukaž volajícímu očekávané chyby a práci s okolními službami přesuň do adaptérů.</p>
+<div class="example" data-rule="RT101" id="vysledky">
+<h3>Návratové hodnoty <a class="tag" href="#RT101">RT101</a></h3>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>function findId(user: User | null) {
+  if (!user) throw Error("Missing")
+  return user.id
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>function findId(user: User | null):
+  Result&lt;UserId, "Missing"&gt; {
+  if (!user) {
+    return { ok: false, error: "Missing" }
+  }
+  return { ok: true, value: user.id }
+}</code></pre></div>
+</div>
+<p>Chybějící uživatel je vidět v typu výsledku. Uprav i volajícího, aby před čtením ID zkontroloval <code>ok</code>.</p>
+</div>
+<div class="example" id="ukazka-RT102" data-rule="RT102">
+<h3>Nedostupná služba <a class="tag" href="#RT102">RT102</a></h3>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>async function getName() {
+  try {
+    return await api.name()
+  } catch {
+    return "Host"
+  }
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>async function getName() {
+  const name = await loadName()
+  if (!name.ok) return "Host"
+  return name.value
+}</code></pre></div>
+</div>
+<p>Adaptér <code>loadName</code> zachytí výjimku z <code>api.name()</code> a vrátí <code>Result</code>. Doména rozhodne, kdy místo jména použít „Host“. Adaptér kontroluj na levelu 2.</p>
+</div>
+<div class="example" data-rule="RT105" id="logovani">
+<h3>Citlivá data <a class="tag" href="#RT105">RT105</a></h3>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>function record(user: User) {
+  console.log(user)
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>function record(user: User) {
+  logger.info({
+    event: "login",
+    role: user.role
+  })
+}</code></pre></div>
+</div>
+<p>Pro přihlášení zaznamenej jen schválená pole. Pokud stačí role, e-mail i token zůstanou mimo log.</p>
+</div>
+<details id="migrace"><summary>Celá funkce · Od any k Result</summary>
+<p>Původní funkce dostane celý účet, vypíše ho do konzole a při chybějícím účtu vyhodí výjimku. Nejdřív si poznamenej, co očekává volající, a přidej test pro nalezený i chybějící účet.</p>
+<pre><code>export function findAccount(account: any) {
+  if (!account) throw new Error("Missing")
+  console.log(account)
+  return account.id
+}</code></pre>
+<ol><li><b>Zmenši vstup.</b> Funkce potřebuje jen identifikátor. Chybějící účet vyjádři typem <code>null</code>.</li>
+<li><b>Pojmenuj výsledek.</b> Chybějící účet je očekávaná situace. Volající se podle <code>ok</code> rozhodne, jak ji zobrazit.</li>
+<li><b>Omez výpis.</b> Účet do logu nepatří. Pokud potřebuješ metriku, zapiš na hranici aplikace jen název operace a výsledek.</li></ol>
+<pre><code>type Result&lt;T, E&gt; =
+  | { ok: true, value: T }
+  | { ok: false, error: E }
+
+type Account = { id: AccountId }
+
+export function findAccount(
+  account: Account | null
+): Result&lt;AccountId, "Missing"&gt; {
+  if (!account) return { ok: false, error: "Missing" }
+  return { ok: true, value: account.id }
+}</code></pre>
+<p>Typ <code>AccountId</code> odvoď ze schématu účtu. Podpis se změnil. Ve stejném commitu uprav všechny volající, kteří očekávali řetězec nebo zachytávali výjimku. Přidej test, že při chybě nikdo nepoužije neexistující ID.</p>
+</details>
+</section>
+<section id="projekt"><div class="eyebrow">Nad rámec levelů</div><h2>Kontrola projektu</h2>
+<p>Která ID lze zaměnit? Kde aplikace volá přímo databázi? Volba <code>--project</code> načte konfiguraci a typy celého projektu. K libovolnému levelu přidá sedm kontrol. Každý nový nález blokuje <code>check</code>. Skóre 0–3 dál měří původních devět pravidel.</p>
+<p>Ulož samostatný soubor do <code>tools/</code> v důvěryhodném projektu s TypeScriptem 5.9 a Zodem 4. Projdi ve výpisu počty souborů podle vrstev. U souborů v <code>other</code> se pravidla vázaná na adresář neuplatní.</p>
+<pre><code>node tools/simple-ts-rules.mjs report --project tsconfig.json
+node tools/simple-ts-rules.mjs check --project tsconfig.json</code></pre>
+<details id="nastaveni"><summary>Vlastní názvy složek, hodnot a SDK</summary>
+<p>Výchozí názvy odpovídají <a class="inline" href="./index.html#vrstvy">ukázce</a>. Následující volitelný klíč patří do kořene <code>tsconfig.json</code> vedle <code>compilerOptions</code>. Vlastní cesty jsou relativní vůči konfiguraci. Doplň další jména zaměnitelných hodnot a balíčky SDK používané v projektu.</p>
+<pre><code>{
+  "simpleTsRules": {
+    "layers": {
+      "domain": "src/model",
+      "application": "src/service",
+      "connectors": "src/clients"
+    },
+    "idFields": ["currency"],
+    "sdkModules": ["@vendor/directory"]
+  }
+}</code></pre>
+</details>
+<div class="example" id="ukazka-RT201" data-project="RT201" data-layer="application">
+<h3>Pořadí ID <a class="tag" href="#RT201">RT201</a></h3>
+<p>Ukázka ze souboru <code>application/example.ts</code></p>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>const query: Lookup = {
+  userId: corporateId,
+  corporateId: userId
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>const query: Lookup = {
+  userId,
+  corporateId
+}</code></pre></div>
+</div>
+<p>Použij <a class="inline" href="./index.html#vstupy">ověřené hodnoty</a> ze schématu Lookup. TypeScript u prohozených ID ohlásí dvě chyby TS2322. Zachytí i chybějící položku v mapě chyb s <code>satisfies Record</code>.</p>
+</div>
+<div class="example" id="ukazka-RT202" data-project="RT202" data-layer="application">
+<h3>Typy pro hledání <a class="tag" href="#RT202">RT202</a></h3>
+<p>Ukázka ze souboru <code>application/example.ts</code></p>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>type Query = {
+  userId: string
+  corporateId: string
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>type Query = {
+  userId: UserId
+  corporateId: CorporateId
+}</code></pre></div>
+</div>
+<p>Přenes značky ze schématu až do aplikačního rozhraní. Vlastní typ pro každé ID zabrání nechtěné záměně. Prostý text pro zobrazení může zůstat řetězcem.</p>
+</div>
+<div class="example" id="ukazka-RT203" data-project="RT203" data-layer="application">
+<h3>Přístup k databázi <a class="tag" href="#RT203">RT203</a></h3>
+<p>Ukázka ze souboru <code>application/example.ts</code></p>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>import { loadUser }
+  from "../repository/users"
+
+function find(input: Lookup) {
+  return loadUser(input)
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>function find(
+  input: Lookup, ports: Ports
+) {
+  return ports.loadUser(input)
+}</code></pre></div>
+</div>
+<p>Aplikace popíše rozhraní. Implementaci předá <a class="inline" href="./index.html#vrstvy">bootstrap</a>. Stejně odděl klienty externích API a SDK.</p>
+</div>
+<div class="example" id="ukazka-RT204" data-project="RT204" data-layer="application">
+<h3>Chybějící uživatel <a class="tag" href="#RT204">RT204</a></h3>
+<p>Ukázka ze souboru <code>application/example.ts</code></p>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>function missing() {
+  return { statusCode: 404 }
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>function missing() {
+  return {
+    ok: false,
+    error: "UserNotFound"
+  } as const
+}</code></pre></div>
+</div>
+<p>Vrať pojmenovanou chybu. HTTP 404 jí přiřaď až v <a class="inline" href="./index.html#vysledky">mapě odpovědí</a>. Konektor může číst status dodavatele.</p>
+</div>
+<div class="example" id="ukazka-RT205" data-project="RT205" data-layer="api">
+<h3>Předání požadavku <a class="tag" href="#RT205">RT205</a></h3>
+<p>Ukázka ze souboru <code>api/example.ts</code></p>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>function read(raw: unknown) {
+  return raw
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>function read(raw: unknown) {
+  const input = Lookup.safeParse(raw)
+  if (!input.success) return null
+  return input.data
+}</code></pre></div>
+</div>
+<p>Při neplatném požadavku vrátí tato pomocná funkce <code>null</code>. Handler ho převede na chybu vstupu. Stejně ověř i <a class="inline" href="./index.html#integrace">záznamy DB a odpovědi SDK</a>.</p>
+</div>
+<div class="example" id="ukazka-RT301" data-project="RT301" data-layer="domain">
+<h3>Výsledek z domény <a class="tag" href="#RT301">RT301</a></h3>
+<p>Ukázka ze souboru <code>domain/example.ts</code></p>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>export function findId(
+  user: User | null
+) {
+  return user?.id
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>export function findId(
+  user: User | null
+): Result&lt;UserId, "Missing"&gt; {
+  if (!user) {
+    return { ok: false, error: "Missing" }
+  }
+  return { ok: true, value: user.id }
+}</code></pre></div>
+</div>
+<p>V doméně dej volajícímu obě větve výsledku. Pravidlo platí i pro přímo exportované šipkové funkce. V jiných vrstvách můžeš vracet například HTTP odpověď.</p>
+</div>
+<div class="example" id="ukazka-RT302" data-project="RT302" data-layer="application">
+<h3>Zahozený výsledek <a class="tag" href="#RT302">RT302</a></h3>
+<p>Ukázka ze souboru <code>application/example.ts</code></p>
+<div class="pair">
+<div><strong>Špatně</strong><pre><code>async function update() {
+  await save()
+}</code></pre></div>
+<div><strong>Lépe</strong><pre><code>async function update() {
+  return save()
+}</code></pre></div>
+</div>
+<p>Funkce <code>save</code> vrací <code>Promise&lt;Result&gt;</code>. Vyhodnoť obě větve nebo předej výsledek dál. Samotné čekání by chybu skrylo.</p>
+</div>
+<p class="note">Kontrola sleduje známé tvary kódu. U parametrů a proměnných typu <code>unknown</code> nebo <code>any</code> a jmen <code>raw</code>, <code>body</code>, <code>payload</code> v API a adaptérech hledá přímé parsování Zodem. Vlastní obal může ohlásit jako neověřený. Skryté závislosti a tok dat přes více funkcí může přehlédnout. Oprávnění, správný status a vedlejší účinky ověř <a class="inline" href="./index.html#testy">testy</a>.</p>
+</section>
+<section id="cli"><div class="eyebrow">CLI a CI</div><h2>Migrace a CI</h2>
+<p>Pro tři syntaktické levely stačí Node.js 22.18+ nebo 24. Ulož samostatný soubor jako <code>tools/simple-ts-rules.mjs</code> a spusť z kořene aplikace.</p>
+<a class="inline" href="https://github.com/buresmi7/simple-ts-rules/blob/master/standalone/simple-ts-rules.mjs">Otevřít samostatný validátor na GitHubu ↗</a>
+<pre><code>node tools/simple-ts-rules.mjs report src
+node tools/simple-ts-rules.mjs check --level 2 src
+node tools/simple-ts-rules.mjs explain RT103</code></pre>
+<h3>Starší projekt</h3>
+<p>Vyber jednu funkci a popiš její dnešní chování testy. <a class="inline" href="#migrace">Přepiš ji krok za krokem</a>, přesuň validaci na hranici a uprav volající. Výsledek porovnej s původní smlouvou.</p>
+<p>Projdi nálezy a jednorázově ulož ty, které budeš řešit později. Soubor s výjimkami se nazývá baseline. Přidej ho do Gitu a každou další změnu nech zkontrolovat.</p>
+<pre><code>node tools/simple-ts-rules.mjs baseline debt.json --level 2 src</code></pre>
+<p>V CI spouštěj kontrolu se stejnou cestou a výjimkami. V novém doménovém modulu můžeš rovnou vyžadovat úroveň 3.</p>
+<pre><code>node tools/simple-ts-rules.mjs check --level 2 --baseline debt.json src
+node tools/simple-ts-rules.mjs check --level 3 src/domain</code></pre>
+<p>Po zavedení značek, adaptérů a oddělení HTTP zapni <code>--project tsconfig.json</code> i v CI. Chceš-li uložit dosavadní projektové nálezy, použij tutéž volbu při vytváření baseline. Staré výjimky postupně maž.</p>
+<p><code>check</code> vrátí 0 při splnění cíle po odečtení výjimek, 1 při nových nálezech a 2 při chybě kontroly. <code>report</code> pouze měří a při platném vstupu vrací 0. Pro automatické zpracování přidej před cestu <code>--json</code>. Vedle validátoru ponech typovou kontrolu a testy.</p>
+</section>
+<section id="pravidla"><div class="eyebrow">Reference</div><h2>Pravidla a jejich opravy</h2>
+<p>Stejná doporučení získáš z příkazové řádky pomocí <code>explain RT103</code>. Pravidla RT301 a RT302 můžeš zapnout i v ESLintu.</p>
+<div id="catalog"></div></section>
+</article></div>
+</main>
+<footer><div class="wrap row"><span>Simple Rules for TypeScript · 0.2</span><a href="#uvod">Zpět nahoru ↑</a></div></footer>
+</body></html>

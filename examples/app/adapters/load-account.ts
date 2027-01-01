@@ -1,10 +1,11 @@
+import { AccountId } from "../schemas/account-id.ts"
 import { z } from "zod"
 import type { Result } from "../../result.ts"
 import { protect } from "../secured.ts"
 
 const Email = z.email().transform(value => protect(value))
 export const AccountSchema = z.strictObject({
-  id: z.string().min(1),
+  id: AccountId,
   email: Email,
 })
 export type Account = z.output<typeof AccountSchema>

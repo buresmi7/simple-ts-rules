@@ -1,4 +1,5 @@
 // Optional flat-config plugin. Reuse the parser and the TS Program owned by ESLint.
+import { isResult } from './result-type.mjs'
 import { policies } from './audit.mjs'
 
 const rule=create=>({meta:{type:'problem',schema:[]},create})
@@ -16,32 +17,15 @@ function typed(context) {
     throw Error('Simple Rules for TypeScript potřebuje typescript-eslint s parserOptions.projectService pro typová pravidla.')
   const tsNode=node=>services.esTreeNodeToTSNodeMap.get(node)
 
-  // A discriminated union with both cases. A type alias merely named Result is insufficient.
-  function result(type,at) {
-    const value=checker.getAwaitedType(type)
-    if (!value?.isUnion()) return false
-    const tags=new Set()
-    for (const part of value.types) {
-      const field=k=>checker.getPropertyOfType(part,k)
-      const required=s=>s && !s.getDeclarations()?.some(d=>d.questionToken)
-      const ok=field('ok')
-      if (!required(ok)) return false
-      const tag=checker.typeToString(checker.getTypeOfSymbolAtLocation(ok,at))
-      if (tag!=='true' && tag!=='false') return false
-      if (!required(field(tag==='true'?'value':'error'))) return false
-      tags.add(tag)
-    }
-    return tags.size===2
-  }
   return {
     resultOf(fn) {
       const ts=tsNode(fn)
       const signature=checker.getSignatureFromDeclaration(ts)
-      return signature && result(checker.getReturnTypeOfSignature(signature),ts)
+      return signature && isResult(checker,checker.getReturnTypeOfSignature(signature),ts)
     },
     expression(node) {
       const ts=tsNode(node)
-      return result(checker.getTypeAtLocation(ts),ts)
+      return isResult(checker,checker.getTypeAtLocation(ts),ts)
     },
   }
 }
